@@ -3,6 +3,22 @@
 Notable changes to xentop-ng. Versions follow [Semantic Versioning](https://semver.org/);
 release binaries are on the [releases page](https://github.com/olivierlambert/xentop-ng/releases).
 
+## [Unreleased]
+
+XCP-ng 9.0 (Xen 4.21, checked on an 8.99 pre-release host with the stock
+libxenstat).
+
+### Fixed
+
+- Steal time was missing on XCP-ng 9.0: the per-domain fallback only
+  recognised the Xen 4.17 number of XenServer's runstate domctl (98), which
+  is 1099 on Xen 4.21.
+- Disks had no SR on XCP-ng 9.0, and the SR view grouped them under an
+  `nbd:unix:...` path next to an empty "Local storage": 9.0 has no blktap
+  block device, and a disk's backend `params` is tapdisk's NBD socket
+  (`nbd:unix:/run/blktap-control/nbd/<sr>/<vdi>:exportname=<vdi>`), which
+  is now understood.
+
 ## [0.5.0] - 2026-10-02
 
 Numbers you can trust: xentop-ng no longer shows a spike, a zero or a

@@ -152,6 +152,9 @@ vCPU per sample, next to the existing `xc_vcpu_getinfo()`.
   steal. xentop-ng uses it as a fallback through libxenctrl's
   `xc_get_runstate_info_ext()` when 0003 isn't there. 0003 takes the next
   upstream number (91), unused in 4.17, and leaves 98 alone.
+- On XCP-ng 9.0 (Xen 4.21) the same domctl is numbered 1099, out of the
+  way of upstream's numbering, with the same structure; xentop-ng accepts
+  both. 91 is still free there (upstream 4.21 stops at 90).
 
 **Not tested on hardware yet**: it compiles, but running it needs a host
 booted on a rebuilt hypervisor.
