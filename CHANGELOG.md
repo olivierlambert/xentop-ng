@@ -3,6 +3,32 @@
 Notable changes to xentop-ng. Versions follow [Semantic Versioning](https://semver.org/);
 release binaries are on the [releases page](https://github.com/olivierlambert/xentop-ng/releases).
 
+## [0.5.1] - 2026-12-20
+
+XCP-ng 9.0: steal time and the disk-to-SR mapping now work on Xen 4.21
+(checked on an 8.99 pre-release host with the stock libxenstat).
+
+### Fixed
+
+- Steal time was missing on XCP-ng 9.0: the per-domain fallback only
+  recognised the Xen 4.17 number of XenServer's runstate domctl (98), which
+  is 1099 on Xen 4.21.
+- Disks had no SR on XCP-ng 9.0, and the SR view grouped them under an
+  `nbd:unix:...` path next to an empty "Local storage": 9.0 has no blktap
+  block device, and a disk's backend `params` is tapdisk's NBD socket
+  (`nbd:unix:/run/blktap-control/nbd/<sr>/<vdi>:exportname=<vdi>`), which
+  is now understood.
+
+### Changed
+
+- The XCP-ng 8.3 bundle's `install.sh` refuses to run on a host without
+  `libxenctrl.so.4.17` (such as XCP-ng 9.0), where its patched libxenstat
+  could not be loaded and `xtop` would silently use the system one. On
+  XCP-ng 9.0 use the generic x86_64 binary.
+- Updated serde to 1.0.230 and serde_json to 1.0.157 (the locked serde
+  1.0.229 was yanked; RUSTSEC-2026-0659 in serde_json, which xentop-ng's
+  own JSON handling did not trigger).
+
 ## [0.5.0] - 2026-10-02
 
 Numbers you can trust: xentop-ng no longer shows a spike, a zero or a
@@ -189,6 +215,7 @@ First public release: same as 0.1.0, with build provenance attestations.
 Initial release: a btop-style Xen monitor with fallbacks for what stock
 libxenstat lacks, security hardening, CI and signed release builds.
 
+[0.5.1]: https://github.com/olivierlambert/xentop-ng/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/olivierlambert/xentop-ng/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/olivierlambert/xentop-ng/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/olivierlambert/xentop-ng/compare/v0.3.2...v0.4.0

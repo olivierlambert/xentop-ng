@@ -14,7 +14,8 @@ what is happening **now**: rates per interval, history graphs, per-pCPU load,
 and disk latency. Point it at a domain and it breaks usage down per vCPU,
 per disk and per network interface.
 
-> **Status: demonstrator.** It runs on real XCP-ng 8.3 hosts. The interface
+> **Status: demonstrator.** It runs on real XCP-ng 8.3 hosts, and on XCP-ng
+> 9.0 as of its 8.99 pre-release. The interface
 > and the libxenstat additions may still change before anything goes
 > upstream.
 
@@ -124,6 +125,12 @@ Download from [Releases](https://github.com/olivierlambert/xentop-ng/releases):
   ```
   The bundle includes our patched libxenstat. Only the `xtop` launcher uses
   it; the system `xentop` and libxenstat stay untouched.
+- **XCP-ng 9.0:** use the generic x86_64 binary below, not the 8.3 bundle.
+  It runs on the stock libxenstat 4.21 with the fallbacks described in
+  [Stock libxenstat](#stock-libxenstat-fallbacks-and-our-patches). There is
+  no patched libxenstat bundle for 9.0 yet: the 8.3 one is built for Xen
+  4.17, its library cannot be used on 9.0 and its installer refuses to run
+  there.
 - **Any other x86_64 Linux dom0** (glibc 2.17 or newer):
   `xentop-ng-<version>-x86_64-linux-gnu.tar.gz` contains the binary. It uses
   the system libxenstat, with built-in fallbacks for the gaps (below).
@@ -141,7 +148,9 @@ xentop-ng runs in dom0 as root, like `xentop`. It loads **libxenstat at
 runtime** rather than linking it, so one binary works with any Xen release.
 
 It prefers a library found through `LD_LIBRARY_PATH`, so a patched copy can
-sit next to the system one without replacing it. `--lib PATH` forces a
+sit next to the system one without replacing it. The copy has to be built
+for the host's Xen release: the newest `libxenstat.so.4.<minor>` found wins,
+so a 4.17 copy is ignored on a Xen 4.21 host. `--lib PATH` forces a
 specific library. When running as root, that file and every directory above
 it must be root-owned and not group/world-writable.
 
@@ -161,9 +170,11 @@ whatever the loaded libxenstat lacks by itself:
 
 Storage mapping never comes from libxenstat. xentop-ng reads it from
 xenstore through `libxenstore.so` (also loaded at runtime): each domain's
-`vm` and `memory/target` nodes, and each disk's backend `params`, e.g.
-`/dev/sm/backend/<sr>/<vdi>` on XCP-ng. The SR type (ext, nfs, lvm...) comes
-from where `/dev/sm/phy/<sr>/<vdi>` points and `/proc/mounts`.
+`vm` and `memory/target` nodes, and each disk's backend `params`:
+`/dev/sm/backend/<sr>/<vdi>` on XCP-ng 8.3,
+`nbd:unix:/run/blktap-control/nbd/<sr>/<vdi>:exportname=<vdi>` on XCP-ng 9.0
+(which has no blktap block device any more). The SR type (ext, nfs, lvm...)
+comes from where `/dev/sm/phy/<sr>/<vdi>` points and `/proc/mounts`.
 
 Names live in xapi only. On an XCP-ng/XenServer host (xapi's socket
 `/var/lib/xcp/xapi` exists), xentop-ng asks it for SR and VDI name-labels,
@@ -240,7 +251,7 @@ These build and install user space only. The hypervisor half of steal time
 
 | Architecture | Download | glibc | Status |
 |---|---|---|---|
-| x86_64 | `x86_64-linux-gnu`, `xcp-ng-8.3` | 2.17+ | Tested on Xen hosts (XCP-ng 8.3) |
+| x86_64 | `x86_64-linux-gnu`, `xcp-ng-8.3` | 2.17+ | Tested on Xen hosts: XCP-ng 8.3 (both downloads); XCP-ng 9.0 pre-release (8.99), `x86_64-linux-gnu` only, with the stock libxenstat |
 | arm64 (aarch64) | `aarch64-linux-gnu` | 2.17+ | Built and tested under qemu-user only |
 | RISC-V (riscv64) | `riscv64-linux-gnu` | 2.27+ | Built and tested under qemu-user only |
 

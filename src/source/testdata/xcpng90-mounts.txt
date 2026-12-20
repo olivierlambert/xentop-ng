@@ -1,0 +1,1 @@
+/dev/mapper/XSLocalEXT--16f21dd2--925e--c17d--99a0--729f6fbdbf18-16f21dd2--925e--c17d--99a0--729f6fbdbf18 /run/sr-mount/16f21dd2-925e-c17d-99a0-729f6fbdbf18 ext4 rw,relatime 0 0
