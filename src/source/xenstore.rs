@@ -13,8 +13,10 @@
 //! - `/local/domain/<id>/vm` = "/vm/<vm uuid>"
 //! - `/local/domain/<id>/memory/target` = balloon target in KiB
 //! - `/local/domain/0/backend/<vbd3|vbd|qdisk|tap>/<id>/<dev>/params`:
-//!   XCP-ng: "/dev/sm/backend/<sr>/<vdi>"; plain Xen: a device or file
-//!   path, possibly with a "<format>:" prefix
+//!   XCP-ng 8.3: "/dev/sm/backend/<sr>/<vdi>"; XCP-ng 9.0 (no blktap
+//!   device any more): tapdisk's NBD socket,
+//!   "nbd:unix:/run/blktap-control/nbd/<sr>/<vdi>:exportname=<vdi>";
+//!   plain Xen: a device or file path, possibly with a "<format>:" prefix
 //! - `.../sm-data/vdi-uuid` and `.../sm-data/mem-pool` (the SR), only when
 //!   `params` doesn't say
 //!
@@ -363,8 +365,22 @@ fn lvm_names(vg: &str, lv: &str) -> Option<Backing> {
 /// path SM or tapdisk uses for a VDI).
 pub fn parse_params(raw: &str) -> Backing {
     let mut p = raw.trim();
-    // "aio:/path", "vhd:/path", "qcow2:/path": drop the format prefix.
-    if let Some((fmt, rest)) = p.split_once(':') {
+    if let Some(sock) = nbd_unix_socket(p) {
+        // XCP-ng 9.0: SM's per-VDI link to tapdisk's NBD socket.
+        let norm = sock.strip_prefix("/var/run/").map(|r| format!("/run/{r}"));
+        let seg: Vec<&str> = norm.as_deref().unwrap_or(sock).split('/').collect();
+        if let ["", "run", "blktap-control", "nbd", sr, vdi] = seg[..] {
+            if let (Some(sr), Some(vdi)) = (uuid(sr), uuid(vdi)) {
+                return Backing {
+                    sr: Some(sr),
+                    vdi: Some(vdi),
+                    ..Default::default()
+                };
+            }
+        }
+        // Someone else's NBD socket: shown whole, like any other path.
+    } else if let Some((fmt, rest)) = p.split_once(':') {
+        // "aio:/path", "vhd:/path", "qcow2:/path": drop the format prefix.
         if rest.starts_with('/')
             && !fmt.is_empty()
             && fmt.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
@@ -420,6 +436,14 @@ pub fn parse_params(raw: &str) -> Backing {
         path: Some(clean_path(p)),
         ..Default::default()
     }
+}
+
+/// The socket path of a QEMU-style NBD URI over a Unix socket:
+/// "nbd:unix:<path>[:exportname=<name>]".
+fn nbd_unix_socket(p: &str) -> Option<&str> {
+    let rest = p.strip_prefix("nbd:unix:")?;
+    let sock = rest.split_once(":exportname=").map_or(rest, |(s, _)| s);
+    sock.starts_with('/').then_some(sock)
 }
 
 /// Sanitised, bounded copy of a path for display.
@@ -606,6 +630,35 @@ mod tests {
     }
 
     #[test]
+    fn nbd_params() {
+        // XCP-ng 9.0 vbd3 params.
+        let base = format!("nbd:unix:/run/blktap-control/nbd/{SR}/{VDI}");
+        assert_eq!(parse_params(&format!("{base}:exportname={VDI}")), sm(SR, VDI));
+        assert_eq!(parse_params(&base), sm(SR, VDI));
+        assert_eq!(
+            parse_params(&format!(
+                "nbd:unix:/var/run/blktap-control/nbd/{SR}/{VDI}:exportname=x"
+            )),
+            sm(SR, VDI)
+        );
+        // Any other NBD socket is a plain path, kept whole.
+        for p in [
+            "nbd:unix:/run/qemu/disk0.sock:exportname=disk0".to_string(),
+            format!("nbd:unix:/run/blktap-control/nbd/../{SR}/{VDI}"),
+            format!("nbd:unix:/run/blktap-control/nbd/{SR}/not-a-uuid:exportname={VDI}"),
+            "nbd:unix:relative.sock".to_string(),
+            "nbd:192.0.2.1:10809:exportname=x".to_string(),
+        ] {
+            let b = parse_params(&p);
+            assert_eq!(
+                (b.sr, b.vdi, b.path.as_deref()),
+                (None, None, Some(p.as_str())),
+                "{p}"
+            );
+        }
+    }
+
+    #[test]
     fn file_sr() {
         let want = sm(SR, VDI);
         for p in [
@@ -725,5 +778,39 @@ mod tests {
             assert!(vm_uuid(v).is_some(), "{k}");
         }
         assert_eq!(parse_kib(kv["/local/domain/16/memory/target"]), Some(8 << 30));
+    }
+
+    /// The same on XCP-ng 9.0, where `params` is tapdisk's NBD socket and
+    /// SM no longer publishes the SR ("mem-pool") under sm-data: it only
+    /// comes from `params`. Its flavour is still read through /dev/sm/phy.
+    #[test]
+    fn real_xcpng90_dump() {
+        let dump = include_str!("testdata/xcpng90-xenstore.txt");
+        let kv: HashMap<&str, &str> = dump
+            .lines()
+            .filter_map(|l| l.split_once(" = "))
+            .map(|(k, v)| (k, v.trim_matches('"')))
+            .collect();
+        let sr = "16f21dd2-925e-c17d-99a0-729f6fbdbf18";
+        let mut seen = 0;
+        for (k, v) in &kv {
+            let Some(node) = k.strip_suffix("/params") else {
+                continue;
+            };
+            let b = parse_params(v);
+            assert_eq!(
+                b.vdi.as_deref(),
+                kv.get(format!("{node}/sm-data/vdi-uuid").as_str()).copied(),
+                "{k}"
+            );
+            assert_eq!(b.sr.as_deref(), Some(sr), "{k}");
+            assert_eq!(b.path, None, "{k}");
+            assert!(!kv.contains_key(format!("{node}/sm-data/mem-pool").as_str()));
+            seen += 1;
+        }
+        assert_eq!(seen, 4);
+        let phy = kv[format!("/dev/sm/phy/{sr}/745075f3-9290-4f8c-a629-485eb22df5f2").as_str()];
+        let mounts = include_str!("testdata/xcpng90-mounts.txt");
+        assert_eq!(kind_from_target(phy, sr, mounts).as_deref(), Some("ext"));
     }
 }
