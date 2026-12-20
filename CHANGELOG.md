@@ -19,6 +19,16 @@ libxenstat).
   (`nbd:unix:/run/blktap-control/nbd/<sr>/<vdi>:exportname=<vdi>`), which
   is now understood.
 
+### Changed
+
+- The XCP-ng 8.3 bundle's `install.sh` refuses to run on a host without
+  `libxenctrl.so.4.17` (such as XCP-ng 9.0), where its patched libxenstat
+  could not be loaded and `xtop` would silently use the system one. On
+  XCP-ng 9.0 use the generic x86_64 binary.
+- Updated serde to 1.0.230 and serde_json to 1.0.157 (the locked serde
+  1.0.229 was yanked; RUSTSEC-2026-0659 in serde_json, which xentop-ng's
+  own JSON handling did not trigger).
+
 ## [0.5.0] - 2026-10-02
 
 Numbers you can trust: xentop-ng no longer shows a spike, a zero or a

@@ -1,6 +1,8 @@
 # Read-only capture from an XCP-ng 9.0 host (8.99 pre-release: Xen 4.21.2,
-# blktap 3.55.5-12.4, sm 3.2.12-25.3), 2026-12-20: xenstore-ls -f, filtered,
-# then where each /dev/sm/phy/<sr>/<vdi> link points (readlink).
+# blktap 3.55.5-12.4, sm 3.2.12-25.3), 2026-12-20. From xenstore-ls -f, every
+# vbd3 backend's mode, params, physical-device-path and sm-data/{vdi-uuid,
+# mem-pool,backend-kind} (no mem-pool exists on 9.0), and each domain's vm and
+# memory/target; then where each /dev/sm/phy/<sr>/<vdi> link points (readlink).
 /local/domain/0/backend/vbd3/1/768/mode = "w"
 /local/domain/0/backend/vbd3/1/768/params = "nbd:unix:/run/blktap-control/nbd/16f21dd2-925e-c17d-99a0-729f6fbdbf18/745075f3-9290-4f8c-a629-485eb22df5f2:exportname=745075f3-9290-4f8c-a629-485eb22df5f2"
 /local/domain/0/backend/vbd3/1/768/physical-device-path = "/run/blktap-control/nbd3276.0"
