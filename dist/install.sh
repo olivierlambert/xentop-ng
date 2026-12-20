@@ -26,6 +26,16 @@ if [ "$(id -u)" -ne 0 ]; then
     echo "error: run as root" >&2
     exit 1
 fi
+# The bundled libxenstat is built for Xen 4.17 and needs the host's
+# libxenctrl.so.4.17. Elsewhere (e.g. XCP-ng 9.0, Xen 4.21) it could not be
+# loaded and xtop would silently use the system libxenstat instead.
+if [ ! -e /usr/lib64/libxenctrl.so.4.17 ] &&
+    ! { ldconfig -p 2>/dev/null | grep -q 'libxenctrl\.so\.4\.17'; }; then
+    echo "error: this bundle is for XCP-ng 8.3 (Xen 4.17); this host has no libxenctrl.so.4.17." >&2
+    echo "Use the xentop-ng-<version>-x86_64-linux-gnu archive instead: the binary alone," >&2
+    echo "which works with the system libxenstat." >&2
+    exit 1
+fi
 # Never replace a file we didn't create.
 if [ -n "$shim" ] && { [ -e "$shim" ] || [ -L "$shim" ]; } &&
     [ "$(readlink "$shim" || true)" != "$PREFIX/bin/xtop" ]; then

@@ -115,7 +115,9 @@ jobs:
             then run \`/opt/xentop-ng/bin/xtop\`.
           - **xentop-ng-$TAG-x86_64-linux-gnu.tar.gz**: the binary alone, for
             any x86_64 Linux dom0 with glibc 2.17 or newer. It uses the system
-            libxenstat and fills gaps with built-in fallbacks.
+            libxenstat and fills gaps with built-in fallbacks. This is the one
+            for XCP-ng 9.0: the 8.3 bundle's library is built for Xen 4.17 and
+            its installer refuses to run there.
           - **xentop-ng-$TAG-aarch64-linux-gnu.tar.gz** and
             **xentop-ng-$TAG-riscv64-linux-gnu.tar.gz**: the same for arm64
             (glibc 2.17 or newer) and riscv64 (glibc 2.27 or newer) dom0s.
