@@ -3,10 +3,10 @@
 Notable changes to xentop-ng. Versions follow [Semantic Versioning](https://semver.org/);
 release binaries are on the [releases page](https://github.com/olivierlambert/xentop-ng/releases).
 
-## [Unreleased]
+## [0.5.1] - 2026-12-20
 
-XCP-ng 9.0 (Xen 4.21, checked on an 8.99 pre-release host with the stock
-libxenstat).
+XCP-ng 9.0: steal time and the disk-to-SR mapping now work on Xen 4.21
+(checked on an 8.99 pre-release host with the stock libxenstat).
 
 ### Fixed
 
@@ -215,6 +215,7 @@ First public release: same as 0.1.0, with build provenance attestations.
 Initial release: a btop-style Xen monitor with fallbacks for what stock
 libxenstat lacks, security hardening, CI and signed release builds.
 
+[0.5.1]: https://github.com/olivierlambert/xentop-ng/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/olivierlambert/xentop-ng/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/olivierlambert/xentop-ng/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/olivierlambert/xentop-ng/compare/v0.3.2...v0.4.0
