@@ -95,8 +95,11 @@ impl Drop for XcCpuInfo {
 // Domain steal time (XCP-ng / XenServer hypervisors)
 
 /// XEN_DOMCTL_get_runstate_info, from XenServer's patch queue (shipped by
-/// XCP-ng and XenServer, not upstream).
-const DOMCTL_GET_RUNSTATE_INFO: u32 = 98;
+/// XCP-ng and XenServer, not upstream). Its number depends on the release:
+/// 98 on Xen 4.17 (XCP-ng 8.3), 1099 on Xen 4.21 (XCP-ng 9.0), where it
+/// was moved out of the way of upstream's numbering. The layout of
+/// `struct xen_domctl_runstate_info_ext` is the same in both.
+const DOMCTL_GET_RUNSTATE_INFO: [u32; 2] = [98, 1099];
 /// Room for a `struct xen_domctl` (144 bytes on x86_64) with margin.
 const DOMCTL_WORDS: usize = 64;
 /// u64 index of `u.domain_runstate.runnable` in `struct xen_domctl`:
@@ -154,7 +157,7 @@ impl XcDomRunstate {
 fn parse_dom_runstate(rc: c_int, buf: &[u64; DOMCTL_WORDS], domid: u32, nr_vcpus: usize) -> Option<u64> {
     let cmd = buf[0] as u32;
     let dom = buf[1] as u16;
-    if rc != 0 || cmd != DOMCTL_GET_RUNSTATE_INFO || dom as u32 != domid {
+    if rc != 0 || !DOMCTL_GET_RUNSTATE_INFO.contains(&cmd) || dom as u32 != domid {
         return None;
     }
     Some(buf[RUNNABLE_WORD].saturating_mul(nr_vcpus as u64))
@@ -398,16 +401,22 @@ vifbogus: 1 2 3 4 0 0 0 0 5 6 7 8 0 0 0 0
 
     #[test]
     fn dom_runstate_layout() {
+        assert_eq!(RUNNABLE_WORD, 10);
         let mut b = [0u64; DOMCTL_WORDS];
-        b[0] = DOMCTL_GET_RUNSTATE_INFO as u64 | (0x15 << 32); // cmd, interface_version
         b[1] = 7; // domain
         b[RUNNABLE_WORD] = 1_000;
-        assert_eq!(RUNNABLE_WORD, 10);
-        assert_eq!(parse_dom_runstate(0, &b, 7, 4), Some(4_000));
-        assert_eq!(parse_dom_runstate(-1, &b, 7, 4), None);
-        assert_eq!(parse_dom_runstate(0, &b, 8, 4), None);
-        b[0] = 99;
-        assert_eq!(parse_dom_runstate(0, &b, 7, 4), None);
+        // cmd and interface_version: XCP-ng 8.3 (Xen 4.17), then 9.0 (4.21).
+        for (cmd, version) in [(98u64, 0x15u64), (1099, 0x17)] {
+            b[0] = cmd | (version << 32);
+            assert_eq!(parse_dom_runstate(0, &b, 7, 4), Some(4_000));
+            assert_eq!(parse_dom_runstate(-1, &b, 7, 4), None);
+            assert_eq!(parse_dom_runstate(0, &b, 8, 4), None);
+        }
+        // Any other domctl echoed back is not ours: the offsets mean nothing.
+        for cmd in [0, 91, 99, 1098] {
+            b[0] = cmd;
+            assert_eq!(parse_dom_runstate(0, &b, 7, 4), None, "{cmd}");
+        }
     }
 
     #[test]
